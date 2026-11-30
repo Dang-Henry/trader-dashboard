@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trader · Bảng theo dõi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one calm column; the forecast table is the dominant element, everything else supports it. */
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #eef2f6;
+  --line: #dde3ea;
+  --fg: #16202b;
+  --muted: #5d6b7a;
+  --accent: #1f5f8b;
+  --up: #12805c;
+  --up-bg: #e3f4ec;
+  --down: #c2402a;
+  --down-bg: #fbe9e5;
+  --flat: #9a6b00;
+  --flat-bg: #fbf1d9;
+  --font-text: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1419; --surface: #161d24; --surface-2: #1d262f; --line: #2a3540;
+    --fg: #e4eaf0; --muted: #93a1af; --accent: #6fb3e0;
+    --up: #3ccf95; --up-bg: #12301f; --down: #ff7b63; --down-bg: #3a1a14;
+    --flat: #e8b84a; --flat-bg: #33280f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419; --surface: #161d24; --surface-2: #1d262f; --line: #2a3540;
+  --fg: #e4eaf0; --muted: #93a1af; --accent: #6fb3e0;
+  --up: #3ccf95; --up-bg: #12301f; --down: #ff7b63; --down-bg: #3a1a14;
+  --flat: #e8b84a; --flat-bg: #33280f; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font-text); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2 { margin: 0; text-wrap: balance; }
+h1 { font-size: 1.15rem; font-weight: 700; }
+h2 { font-size: 1rem; font-weight: 600; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 0.8rem; margin: 0; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+.topbar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand p { margin: 0; font-size: 0.8rem; }
+.brand-mark { width: 10px; height: 28px; border-radius: 3px; background: linear-gradient(var(--up) 50%, var(--down) 50%); }
+.day-picker { display: flex; align-items: center; gap: 8px; }
+select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 20px 32px; }
+main > * { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.two-col { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel > * { min-width: 0; }
+@media (max-width: 900px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .views { grid-template-columns: minmax(0, 1fr); } }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 4px; }
+.stat .value { font-family: var(--font-num); font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .split { display: flex; gap: 10px; font-family: var(--font-num); font-weight: 600; }
+
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.segmented button { font: inherit; font-size: 0.82rem; border: 0; background: transparent; color: var(--muted); padding: 6px 12px; cursor: pointer; }
+.segmented button.active { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.segmented button:focus-visible, th[data-sort]:focus-visible, tr.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.notice { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--flat-bg); color: var(--fg); font-size: 0.86rem; border-left: 3px solid var(--flat); }
+.notice strong { color: var(--flat); }
+.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.view { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; }
+.view .label { display: block; margin-bottom: 2px; }
+
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table.grid { width: 100%; border-collapse: collapse; min-width: 980px; }
+.grid th, .grid td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.grid th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--surface-2); font-weight: 600; position: sticky; top: 0; }
+.grid th[data-sort] { cursor: pointer; user-select: none; }
+.grid th[data-sort].sorted::after { content: " ↓"; }
+.grid th[data-sort].sorted.asc::after { content: " ↑"; }
+.grid .left { text-align: left; }
+.grid td { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.grid td.sym { font-family: var(--font-text); font-weight: 600; }
+.grid td.sym .kind { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+tr.row { cursor: pointer; }
+tr.row:hover { background: var(--surface-2); }
+tr.detail td { white-space: normal; text-align: left; font-family: var(--font-text); background: var(--surface-2); }
+.sub { display: block; font-size: 0.72rem; color: var(--muted); }
+.pos { color: var(--up); }
+.neg { color: var(--down); }
+
+.pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; font-family: var(--font-text); }
+.pill.up { color: var(--up); background: var(--up-bg); }
+.pill.down { color: var(--down); background: var(--down-bg); }
+.pill.sideways, .pill.mixed, .pill.neutral { color: var(--flat); background: var(--flat-bg); }
+.conf { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+.conf i { width: 5px; height: 10px; border-radius: 1px; background: var(--line); }
+.conf i.on { background: var(--fg); }
+
+.range { width: 120px; }
+.range-track { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--up-bg), var(--surface-2), var(--down-bg)); }
+.range-dot { position: absolute; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--fg); border: 2px solid var(--surface); transform: translateX(-50%); }
+
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 4px 2px; }
+.detail-grid h3 { margin: 0 0 4px; font-size: 0.8rem; }
+.detail-grid p, .detail-grid ul { margin: 0; }
+.detail-grid ul { padding-left: 18px; }
+
+.outlook { display: grid; gap: 8px; font-size: 0.86rem; }
+.outlook p { margin: 0; }
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.news li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.impact { display: grid; gap: 4px; align-content: start; text-align: center; }
+.impact .num { font-size: 1.1rem; font-weight: 600; }
+.impact-bar { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.impact-bar span { display: block; height: 100%; background: var(--accent); }
+.news h3 { margin: 0 0 4px; font-size: 0.92rem; }
+.news p { margin: 2px 0; font-size: 0.85rem; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.tag { font-size: 0.72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+
+.acc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 92px; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.acc-row:first-child { border-top: 0; }
+.acc-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.acc-bar span { display: block; height: 100%; background: var(--up); }
+.acc-row .num { text-align: right; }
+.empty { padding: 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 0.86rem; }
+.footer { text-align: center; padding-top: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  tr.row, .segmented button { transition: background-color 120ms ease; }
+}
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Bảng theo dõi thị trường</h1>
+        <p class="muted" id="meta-line">Đang tải dữ liệu…</p>
+      </div>
+    </div>
+    <label class="day-picker">
+      <span class="label">Ngày</span>
+      <select id="day-select" aria-label="Chọn ngày"></select>
+    </label>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats" id="stats" aria-label="Tóm tắt"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Dự báo trong ngày</h2>
+        <p class="muted small" id="horizon-line"></p>
+      </div>
+      <div class="segmented" role="tablist" id="market-filter">
+        <button type="button" data-market="all" class="active">Tất cả</button>
+        <button type="button" data-market="crypto">Crypto</button>
+        <button type="button" data-market="vn">Chứng khoán VN</button>
+      </div>
+    </div>
+    <p class="notice" id="vn-note" role="status" hidden></p>
+    <div class="views" id="views"></div>
+    <div class="table-scroll">
+      <table class="grid" id="forecast-table">
+        <thead>
+          <tr>
+            <th data-sort="symbol" class="left">Mã</th>
+            <th data-sort="price">Giá</th>
+            <th data-sort="change_pct">Thay đổi</th>
+            <th class="left">Xu hướng</th>
+            <th data-sort="support_dist_pct">Hỗ trợ gần</th>
+            <th class="range-col">Vị trí giá</th>
+            <th data-sort="resistance_dist_pct">Kháng cự gần</th>
+            <th data-sort="atr_pct">ATR</th>
+            <th data-sort="rsi14">RSI</th>
+            <th data-sort="foreign_bn">Khối ngoại</th>
+            <th class="left">Dự báo hôm trước</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted small" id="missing-line"></p>
+    <p class="muted small">Bấm vào một dòng để xem kịch bản và tin liên quan. Bấm tiêu đề cột để sắp xếp.</p>
+  </section>
+
+  <div class="two-col">
+    <section class="panel">
+      <div class="panel-head"><h2>Tin tác động</h2></div>
+      <div class="outlook" id="outlook"></div>
+      <ol class="news" id="news"></ol>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Độ chính xác dự báo</h2>
+          <p class="muted small">So giá lúc dự báo với giá đóng cửa của phiên được dự báo (crypto: nến ngày kế tiếp). "Đi ngang" tính là đúng khi giá biến động không quá nửa ATR. Dự báo chỉ được chấm khi phiên đó đã đóng cửa.</p>
+        </div>
+      </div>
+      <div id="accuracy"></div>
+    </section>
+  </div>
+
+  <footer class="muted small footer">Tổng hợp tự động bằng AI từ tin tức và dữ liệu giá, chỉ để tham khảo, không phải khuyến nghị đầu tư.</footer>
+</main>
+
+<script>
+window.DASH = {"days": [{"schema": 1, "date": "2026-11-30", "generated_at": "2026-11-30T13:41:44.303636+07:00", "news": {"overview_vi": "Thị trường đầu tuần có tín hiệu trái chiều: BTC hồi lên trên 60,000 USD và chứng khoán châu Á tăng nhờ nhóm AI, nhưng dòng tiền rút khỏi ETF Bitcoin Mỹ trong tháng 11 lập kỷ lục. Ngân hàng Trung ương Nhật Bản (BOJ) làm tăng kỳ vọng tăng lãi suất, còn căng thẳng Iran tại eo biển Hormuz vẫn là rủi ro địa chính trị.", "equities_vi": "Chứng khoán Việt Nam vẫn được chuyên gia đánh giá trong xu hướng giảm ngắn hạn với hỗ trợ quanh 1.600 điểm, dù định giá nhiều cổ phiếu đã thấp. Ở Mỹ, đà hồi của nhóm AI, Nvidia và tin Tesla - SpaceX có thể sáp nhập là các điểm đáng theo dõi.", "crypto_vi": "BTC hồi trở lại trên 60,000 USD nhưng dòng tiền rút khỏi ETF kéo dài cho thấy lực mua từ tổ chức còn yếu. Tin đồn AI có thể phá mã hóa là yếu tố có thể làm tâm lý thị trường dao động mạnh.", "items": [{"rank": 1, "headline_vi": "ETF Bitcoin Mỹ có tháng rút vốn kỷ lục 5.5 tỷ USD", "market": "Crypto", "category": "Crypto", "sentiment": "bearish", "impact": 8, "tickers": ["BTC"], "summary_vi": "Các quỹ ETF Bitcoin giao ngay tại Mỹ bị rút khoảng 5.5 tỷ USD trong tháng 11, vượt kỷ lục cũ 4.51 tỷ USD. Thứ Sáu vừa qua là phiên rút vốn thứ tám liên tiếp.", "why_vi": "Dòng tiền tổ chức liên tục rút ra làm giảm lực mua BTC. Nếu xu hướng này kéo dài, đà hồi của giá có thể khó bền.", "source": "Decrypt", "url": "https://decrypt.co/384229/bitcoin-etfs-worst-month-ever-outflows-top-5-billion"}, {"rank": 2, "headline_vi": "BOJ cảnh báo lạm phát lõi có thể vượt 3% năm 2027", "market": "Both", "category": "CentralBanks", "sentiment": "mixed", "impact": 7, "tickers": ["JPY", "BTC", "VNINDEX"], "summary_vi": "BOJ cho biết lạm phát lõi hàng tháng của Nhật có thể vượt 3% trong năm 2027, làm tăng kỳ vọng tăng lãi suất. Thống đốc Ueda nói chỉ số giá sản xuất ở mức cao khoảng 7% do nhu cầu AI, giá dầu cao và đồng yên yếu.", "why_vi": "Kỳ vọng Nhật tăng lãi suất có thể khiến dòng tiền toàn cầu biến động. Tài sản rủi ro như crypto và cổ phiếu có thể chịu áp lực nếu kỳ vọng này mạnh lên.", "source": "CNBC Economy", "url": "https://www.cnbc.com/2026/11/30/japan-inflation-boj-kazuo-ueda.html"}, {"rank": 3, "headline_vi": "Mỹ tuyên bố phá hủy tàu rải mìn của Iran tại eo biển Hormuz", "market": "Both", "category": "Geopolitics", "sentiment": "bearish", "impact": 7, "tickers": ["BTC", "VNINDEX"], "summary_vi": "Mỹ tuyên bố đã phá hủy một tàu rải mìn của Iran ở eo biển Hormuz. Ngoại trưởng Iran Araghchi nói đàm phán gián tiếp với Mỹ không có diễn biến mới, trong khi liên minh do Saudi dẫn đầu và Houthi vẫn tấn công lẫn nhau.", "why_vi": "Căng thẳng ở Hormuz, tuyến vận chuyển dầu quan trọng, có thể làm tăng biến động thị trường. Nhà đầu tư có thể né tránh tài sản rủi ro khi xung đột leo thang.", "source": "Al Jazeera", "url": "https://www.aljazeera.com/news/liveblog/2026/11/30/iran-war-live-tehran-says-no-progress-in-us-talks-yemens-ras-isa-hit?traffic_source=rss"}, {"rank": 4, "headline_vi": "Chuyên gia: VN-Index vẫn trong xu hướng giảm ngắn hạn, hỗ trợ quanh 1.600 điểm", "market": "Equities", "category": "Equities", "sentiment": "bearish", "impact": 6, "tickers": ["VNINDEX", "VN30"], "summary_vi": "Các chuyên gia cho rằng tuần tới thị trường vẫn trong kịch bản thận trọng, xu hướng giảm ngắn hạn, với vùng hỗ trợ quanh 1.600 điểm. Thị trường bước vào tháng 12 sau hai tuần giảm liên tiếp, chưa đủ cơ sở xác nhận đảo chiều dù định giá nhiều cổ phiếu đã thấp.", "why_vi": "Vùng 1.600 điểm là mốc quan trọng; nếu bị xuyên thủng, áp lực bán có thể tăng. Tin thuế quan bất ngờ vẫn là rủi ro.", "source": "CafeF", "url": "https://cafef.vn/chuyen-gia-vn-index-van-trong-xu-huong-giam-gia-ngan-han-188261129211010994.chn"}, {"rank": 5, "headline_vi": "SpaceX và Tesla có thể sáp nhập ngay cuối năm nay", "market": "Equities", "category": "Equities", "sentiment": "bullish", "impact": 6, "tickers": ["TSLA"], "summary_vi": "Theo WSJ, SpaceX và Tesla có thể sáp nhập sớm nhất vào cuối năm. Hai công ty có tổng vốn hóa 3.4 nghìn tỷ USD, đây sẽ là thương vụ lớn nhất lịch sử.", "why_vi": "Tin sáp nhập có thể khiến cổ phiếu TSLA biến động mạnh trong vài ngày tới. Nhà đầu tư sẽ chờ xác nhận chính thức.", "source": "Cointelegraph", "url": "https://cointelegraph.com/news/spacex-tesla-merger-could-come-as-early-as-year-end-wsj?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound"}, {"rank": 6, "headline_vi": "Tin đồn AI sắp phá mã hóa, Ethereum ưu tiên tăng cường phòng thủ", "market": "Crypto", "category": "Crypto", "sentiment": "mixed", "impact": 6, "tickers": ["BTC", "ETH"], "summary_vi": "Tin đồn các mô hình AI sắp phá được mã hóa Lattice hoặc RSA lên cao điểm. Ethereum đặt việc nâng cấp phòng thủ trước AI và máy tính lượng tử làm ưu tiên hàng đầu, còn các nhà mật mã học hàng đầu lập nhóm thẩm định các phát hiện phá mã.", "why_vi": "Bảo mật mật mã là nền tảng của crypto, nên tin đồn này có thể gây lo ngại và làm giá dao động. Động thái phòng thủ của Ethereum có thể giúp trấn an phần nào.", "source": "Cointelegraph", "url": "https://cointelegraph.com/magazine/anthropic-lattice-breakthrough-report-but-many-rumors-wrong-hodlers-digest?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound"}, {"rank": 7, "headline_vi": "Toàn bộ cổ phiếu HNX dự kiến chuyển sang HoSE từ 28/12/2026", "market": "Equities", "category": "Equities", "sentiment": "neutral", "impact": 5, "tickers": ["VNINDEX", "HNXINDEX"], "summary_vi": "Toàn bộ cổ phiếu niêm yết trên HNX dự kiến chính thức chuyển sang giao dịch tại HoSE từ ngày 28/12/2026. Đây là thay đổi lớn của thị trường chứng khoán Việt Nam.", "why_vi": "Việc chuyển sàn có thể ảnh hưởng thanh khoản và cách tính chỉ số. Nhà đầu tư cổ phiếu HNX nên theo dõi lịch trình cụ thể.", "source": "CafeF", "url": "https://cafef.vn/dung-28-ngay-nua-chung-khoan-viet-nam-se-co-mot-thay-doi-lon-188261130101431788.chn"}, {"rank": 8, "headline_vi": "CEO Nvidia Jensen Huang điều trần kín trước Quốc hội Mỹ", "market": "Equities", "category": "Equities", "sentiment": "mixed", "impact": 5, "tickers": ["NVDA"], "summary_vi": "Jensen Huang, người vừa được phục chức lãnh đạo Nvidia, sẽ bị các nghị sĩ Mỹ chất vấn trong một phiên họp kín.", "why_vi": "Kết quả phiên chất vấn có thể làm cổ phiếu NVDA và nhóm AI biến động. Nhóm này đang dẫn dắt đà hồi của thị trường.", "source": "BBC Business", "url": "https://www.bbc.co.uk/news/articles/c6174w90yr4eo?at_medium=RSS&at_campaign=rss"}, {"rank": 9, "headline_vi": "Khoảng 11 doanh nghiệp chốt quyền cổ tức tuần này, cao nhất 32%", "market": "Equities", "category": "Equities", "sentiment": "neutral", "impact": 3, "tickers": ["VNINDEX"], "summary_vi": "Trong tuần từ 30/11 đến 4/12/2026, có khoảng 11 doanh nghiệp chốt quyền trả cổ tức, tỷ lệ cao nhất là 32%.", "why_vi": "Các mã chốt quyền có thể biến động giá quanh ngày giao dịch không hưởng quyền. Ảnh hưởng chủ yếu ở từng cổ phiếu, không lớn với toàn thị trường.", "source": "CafeF", "url": "https://cafef.vn/lich-chot-quyen-tra-co-tuc-trong-tuan-tu-ngay-30-11-4-12-ty-le-cao-nhat-32-188261130073625752.chn"}]}, "forecast": {"crypto_view_vi": "BTC và ETH vẫn trong xu hướng giảm, nằm dưới MA20 và MA50. RSI đã vào vùng quá bán và BTC vừa hồi nhờ cổ phiếu AI châu Á tăng trở lại, nên khả năng cao cả hai sẽ đi ngang, chưa nên đặt cược giảm tiếp.", "vn_view_vi": "VN30 ở trạng thái thận trọng: chỉ số nằm dưới MA20 và MA50, khối ngoại bán ròng mạnh trong phiên. RSI gần vùng quá bán và chỉ còn khoảng một giờ giao dịch, nên chỉ số và phần lớn cổ phiếu nhiều khả năng đi ngang đến hết phiên.", "horizon_vn": "phiên hôm nay", "vn_market_note": "Đang trong phiên hôm nay 30/11, giá là giá khớp lệnh hiện tại.", "prices_at": "2026-11-30T06:41:44.303636+00:00", "model": "claude-opus-5-5", "unavailable": [], "dropped": [], "assets": [{"symbol": "BTC", "kind": "crypto", "as_of": "2026-11-30T06:00:00+00:00", "in_session": false, "closes": {"2026-11-20": 58951.51, "2026-11-21": 60215.77, "2026-11-22": 61271.08, "2026-11-23": 61270.93, "2026-11-24": 59832.0, "2026-11-25": 60458.01, "2026-11-26": 60577.18, "2026-11-27": 59923.1, "2026-11-28": 59373.34, "2026-11-29": 60013.02}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 60130.12, "price_fmt": "60.130", "change_pct": 1.1098520281371815, "change_label": "24 giờ", "rsi14": 28.53160948866727, "atr_pct": 4.77720619319329, "foreign_bn": null, "bias": "sideways", "confidence": "low", "supports_fmt": ["59.750", "58.500"], "resistances_fmt": ["61.000", "61.263"], "support": 59750.00666666666, "resistance": 61000.0, "support_dist_pct": -0.63, "resistance_dist_pct": 1.45, "bull_vi": "Nếu vượt 61.000, BTC có thể hồi tiếp lên 61.263.", "bear_vi": "Nếu thủng 59.750, giá có thể lùi về 58.500.", "watch_vi": "Theo dõi BTC có giữ được 59.750 sau nhịp hồi nhờ cổ phiếu AI hay không. Dòng tiền rút khỏi ETF Bitcoin vẫn là áp lực nền.", "catalysts": [{"title": "Bitcoin climbs back above $60,000 as AI rebound lifts Asian stocks", "url": "https://www.coindesk.com/markets/2026/11/30/bitcoin-climbs-back-above-usd60-000-as-ai-rebound-lifts-asian-stocks", "source": "CoinDesk"}, {"title": "Bitcoin ETFs Shatter Monthly Outflow Record With $5.5 Billion Exit in November", "url": "https://decrypt.co/384229/bitcoin-etfs-worst-month-ever-outflows-top-5-billion", "source": "Decrypt"}]}, {"symbol": "ETH", "kind": "crypto", "as_of": "2026-11-30T06:00:00+00:00", "in_session": false, "closes": {"2026-11-20": 1623.09, "2026-11-21": 1685.63, "2026-11-22": 1724.33, "2026-11-23": 1710.65, "2026-11-24": 1680.11, "2026-11-25": 1692.65, "2026-11-26": 1689.85, "2026-11-27": 1662.48, "2026-11-28": 1647.4, "2026-11-29": 1656.21}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 1674.01, "price_fmt": "1.674", "change_pct": 1.4606857343733903, "change_label": "24 giờ", "rsi14": 27.865352149576964, "atr_pct": 5.978103714598372, "foreign_bn": null, "bias": "sideways", "confidence": "low", "supports_fmt": ["1.647", "1.612"], "resistances_fmt": ["1.681", "1.691"], "support": 1646.9566666666667, "resistance": 1681.43, "support_dist_pct": -1.62, "resistance_dist_pct": 0.44, "bull_vi": "Nếu vượt 1.691, ETH có thể hướng tới 1.725.", "bear_vi": "Nếu thủng 1.647, giá có thể lùi về 1.612.", "watch_vi": "ETH đang quá bán và đi cùng BTC. Theo dõi phản ứng tại 1.681 và 1.647.", "catalysts": [{"title": "Bitcoin climbs back above $60,000 as AI rebound lifts Asian stocks", "url": "https://www.coindesk.com/markets/2026/11/30/bitcoin-climbs-back-above-usd60-000-as-ai-rebound-lifts-asian-stocks", "source": "CoinDesk"}]}, {"symbol": "VN30", "kind": "vn_index", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 1844.91, "2026-11-16": 1844.25, "2026-11-17": 1837.13, "2026-11-18": 1806.54, "2026-11-19": 1788.51, "2026-11-20": 1786.84, "2026-11-23": 1791.12, "2026-11-25": 1778.58, "2026-11-26": 1728.88, "2026-11-27": 1753.53}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 1750.52, "price_fmt": "1.750,52", "change_pct": -0.17165374986455317, "change_label": "hôm nay", "rsi14": 33.08786051890287, "atr_pct": 1.572402469379479, "foreign_bn": -231.59, "bias": "sideways", "confidence": "low", "supports_fmt": ["1.749,34", "1.738,94"], "resistances_fmt": ["1.759,73", "1.763,92"], "support": 1749.3366666666668, "resistance": 1759.73, "support_dist_pct": -0.07, "resistance_dist_pct": 0.53, "bull_vi": "Nếu vượt 1.759,73, VN30 có thể hồi lên 1.763,92.", "bear_vi": "Nếu thủng 1.738,94, chỉ số có thể lùi về 1.724,36.", "watch_vi": "Theo dõi khối ngoại có tiếp tục bán ròng mạnh trong phiên chiều không và chỉ số có giữ được 1.749,34 hay không.", "catalysts": [{"title": "Chuyên gia: VN-Index vẫn trong xu hướng giảm giá ngắn hạn", "url": "https://cafef.vn/chuyen-gia-vn-index-van-trong-xu-huong-giam-gia-ngan-han-188261129211010994.chn", "source": "CafeF"}, {"title": "Góc nhìn chuyên gia: Chứng khoán về vùng quá bán, hai cổ phiếu ngân hàng có định giá hiếm thấy", "url": "https://cafef.vn/goc-nhin-chuyen-gia-chung-khoan-ve-vung-qua-ban-hai-co-phieu-ngan-hang-co-dinh-gia-hiem-thay-18826112916023982.chn", "source": "CafeF"}]}, {"symbol": "FPT", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 48970.0, "2026-11-16": 48290.0, "2026-11-17": 47410.0, "2026-11-18": 45890.0, "2026-11-19": 44670.0, "2026-11-20": 43990.0, "2026-11-23": 45800.0, "2026-11-25": 45010.0, "2026-11-26": 43500.0, "2026-11-27": 44600.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 46850.0, "price_fmt": "46.850", "change_pct": 5.044843049327352, "change_label": "hôm nay", "rsi14": 31.67811236805194, "atr_pct": 3.6869681891768784, "foreign_bn": 77.47, "bias": "sideways", "confidence": "low", "supports_fmt": ["46.650", "46.100"], "resistances_fmt": ["48.000"], "support": 46630.0, "resistance": 47991.5, "support_dist_pct": -0.47, "resistance_dist_pct": 2.44, "bull_vi": "Nếu vượt 48.000, FPT có thể xác nhận nhịp hồi mạnh hơn.", "bear_vi": "Nếu mất 46.650, giá có thể chốt lời về 46.100.", "watch_vi": "FPT đã tăng mạnh hơn một ATR trong phiên dù vẫn dưới MA20, nên dễ tích lũy thay vì tăng tiếp. Theo dõi lực mua của khối ngoại.", "catalysts": [{"title": "FPT đã \"tái sinh\" thật chưa?", "url": "https://cafef.vn/fpt-da-tai-sinh-that-chua-188261130113112974.chn", "source": "CafeF"}]}, {"symbol": "SSI", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 20200.0, "2026-11-16": 19850.0, "2026-11-17": 19850.0, "2026-11-18": 19550.0, "2026-11-19": 19550.0, "2026-11-20": 20000.0, "2026-11-23": 19750.0, "2026-11-25": 19300.0, "2026-11-26": 18900.0, "2026-11-27": 18900.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 19050.0, "price_fmt": "19.050", "change_pct": 0.7936507936507908, "change_label": "hôm nay", "rsi14": 37.74567095676467, "atr_pct": 2.6374625440241077, "foreign_bn": -28.83, "bias": "sideways", "confidence": "low", "supports_fmt": ["19.000", "18.900"], "resistances_fmt": ["19.100", "19.200"], "support": 19000.0, "resistance": 19100.0, "support_dist_pct": -0.26, "resistance_dist_pct": 0.26, "bull_vi": "Nếu vượt 19.200, SSI có thể hướng tới 19.300.", "bear_vi": "Nếu thủng 18.900, giá có thể về 18.800.", "watch_vi": "Nhận định thuần kỹ thuật, bám theo VN30. Theo dõi 19.000 và lực bán của khối ngoại.", "catalysts": []}, {"symbol": "VIC", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 243000.0, "2026-11-16": 248000.0, "2026-11-17": 248000.0, "2026-11-18": 245000.0, "2026-11-19": 240000.0, "2026-11-20": 241900.0, "2026-11-23": 245700.0, "2026-11-25": 245400.0, "2026-11-26": 230000.0, "2026-11-27": 235000.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 227300.0, "price_fmt": "227.300", "change_pct": -3.2765957446808547, "change_label": "hôm nay", "rsi14": 46.95310033963117, "atr_pct": 3.2610951819201492, "foreign_bn": -136.87, "bias": "sideways", "confidence": "low", "supports_fmt": ["227.000"], "resistances_fmt": ["229.000", "230.000"], "support": 227000.0, "resistance": 229000.0, "support_dist_pct": -0.13, "resistance_dist_pct": 0.75, "bull_vi": "Nếu lấy lại 229.000, VIC có thể hồi lên 230.000.", "bear_vi": "Nếu thủng 227.000, áp lực bán có thể kéo dài.", "watch_vi": "Nhận định thuần kỹ thuật. VIC đã giảm khoảng một ATR trong phiên và bị khối ngoại bán ròng mạnh, cần xem 227.000 có giữ được không.", "catalysts": []}, {"symbol": "VHM", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 62200.0, "2026-11-16": 62500.0, "2026-11-17": 61800.0, "2026-11-18": 60800.0, "2026-11-19": 60400.0, "2026-11-20": 60400.0, "2026-11-23": 61500.0, "2026-11-25": 61100.0, "2026-11-26": 59000.0, "2026-11-27": 59100.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 58000.0, "price_fmt": "58.000", "change_pct": -1.8612521150592198, "change_label": "hôm nay", "rsi14": 36.80608346907133, "atr_pct": 3.060754442149796, "foreign_bn": -14.68, "bias": "sideways", "confidence": "low", "supports_fmt": [], "resistances_fmt": ["58.300", "58.700"], "support": null, "resistance": 58300.0, "support_dist_pct": null, "resistance_dist_pct": 0.52, "bull_vi": "Nếu lấy lại 58.300, VHM có thể hồi lên 58.700.", "bear_vi": "Nếu không vượt được 58.300, giá có thể tiếp tục yếu đến cuối phiên.", "watch_vi": "Nhận định thuần kỹ thuật. Giá đang dưới mọi mốc hỗ trợ gần, cần theo dõi phản ứng tại 58.300.", "catalysts": []}, {"symbol": "VCB", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 53800.0, "2026-11-16": 53200.0, "2026-11-17": 52100.0, "2026-11-18": 50800.0, "2026-11-19": 50800.0, "2026-11-20": 50200.0, "2026-11-23": 50300.0, "2026-11-25": 50000.0, "2026-11-26": 48950.0, "2026-11-27": 49200.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 49250.0, "price_fmt": "49.250", "change_pct": 0.10162601626015899, "change_label": "hôm nay", "rsi14": 22.53304043914133, "atr_pct": 1.9761208246035389, "foreign_bn": -36.57, "bias": "sideways", "confidence": "low", "supports_fmt": ["49.000", "48.950"], "resistances_fmt": ["49.550", "49.600"], "support": 49000.0, "resistance": 49533.33333333333, "support_dist_pct": -0.51, "resistance_dist_pct": 0.58, "bull_vi": "Nếu vượt 49.550, VCB có thể hướng tới 49.600.", "bear_vi": "Nếu thủng 48.950, giá có thể về 48.650.", "watch_vi": "RSI của VCB đã vào vùng quá bán, nhưng khối ngoại vẫn bán ròng. Theo dõi 49.000.", "catalysts": [{"title": "Góc nhìn chuyên gia: Chứng khoán về vùng quá bán, hai cổ phiếu ngân hàng có định giá hiếm thấy", "url": "https://cafef.vn/goc-nhin-chuyen-gia-chung-khoan-ve-vung-qua-ban-hai-co-phieu-ngan-hang-co-dinh-gia-hiem-thay-18826112916023982.chn", "source": "CafeF"}]}, {"symbol": "CTG", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 31500.0, "2026-11-16": 31200.0, "2026-11-17": 30950.0, "2026-11-18": 30500.0, "2026-11-19": 30000.0, "2026-11-20": 30100.0, "2026-11-23": 30350.0, "2026-11-25": 30050.0, "2026-11-26": 29400.0, "2026-11-27": 29500.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 29600.0, "price_fmt": "29.600", "change_pct": 0.3389830508474523, "change_label": "hôm nay", "rsi14": 37.01253610507434, "atr_pct": 1.9237052924258726, "foreign_bn": -2.59, "bias": "sideways", "confidence": "low", "supports_fmt": ["29.500", "29.300"], "resistances_fmt": ["29.700", "29.900"], "support": 29500.0, "resistance": 29700.0, "support_dist_pct": -0.34, "resistance_dist_pct": 0.34, "bull_vi": "Nếu vượt 29.700, CTG có thể hướng tới 29.900.", "bear_vi": "Nếu thủng 29.500, giá có thể về 29.300.", "watch_vi": "Nhận định thuần kỹ thuật, bám theo VN30. Theo dõi vùng 29.500.", "catalysts": []}, {"symbol": "BID", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 31850.0, "2026-11-16": 31650.0, "2026-11-17": 31000.0, "2026-11-18": 30400.0, "2026-11-19": 30550.0, "2026-11-20": 30050.0, "2026-11-23": 30100.0, "2026-11-25": 29800.0, "2026-11-26": 29100.0, "2026-11-27": 29350.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 29550.0, "price_fmt": "29.550", "change_pct": 0.6814310051107331, "change_label": "hôm nay", "rsi14": 24.702072055992375, "atr_pct": 2.325667931022158, "foreign_bn": -25.83, "bias": "sideways", "confidence": "low", "supports_fmt": ["29.350", "29.100"], "resistances_fmt": ["29.600", "29.850"], "support": 29350.0, "resistance": 29600.0, "support_dist_pct": -0.68, "resistance_dist_pct": 0.17, "bull_vi": "Nếu vượt 29.600, BID có thể hồi lên 29.850.", "bear_vi": "Nếu thủng 29.350, giá có thể về 29.100.", "watch_vi": "RSI của BID đã quá bán nên rủi ro hồi kỹ thuật cao. Theo dõi 29.600 và lực bán của khối ngoại.", "catalysts": [{"title": "Góc nhìn chuyên gia: Chứng khoán về vùng quá bán, hai cổ phiếu ngân hàng có định giá hiếm thấy", "url": "https://cafef.vn/goc-nhin-chuyen-gia-chung-khoan-ve-vung-qua-ban-hai-co-phieu-ngan-hang-co-dinh-gia-hiem-thay-18826112916023982.chn", "source": "CafeF"}]}, {"symbol": "TCB", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 21850.0, "2026-11-16": 21300.0, "2026-11-17": 21150.0, "2026-11-18": 20750.0, "2026-11-19": 20600.0, "2026-11-20": 21200.0, "2026-11-23": 20750.0, "2026-11-25": 20700.0, "2026-11-26": 19650.0, "2026-11-27": 20150.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 20200.0, "price_fmt": "20.200", "change_pct": 0.2481389578163684, "change_label": "hôm nay", "rsi14": 37.3483256161985, "atr_pct": 2.6630972655874814, "foreign_bn": 30.75, "bias": "sideways", "confidence": "low", "supports_fmt": ["20.000", "19.850"], "resistances_fmt": ["20.350", "20.500"], "support": 20016.666666666668, "resistance": 20333.333333333336, "support_dist_pct": -0.91, "resistance_dist_pct": 0.66, "bull_vi": "Nếu vượt 20.350, TCB có thể hướng tới 20.500.", "bear_vi": "Nếu thủng 20.000, giá có thể về 19.850.", "watch_vi": "Nhận định thuần kỹ thuật. Khối ngoại đang mua ròng TCB trong phiên, cần theo dõi 20.350.", "catalysts": []}, {"symbol": "VPB", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 22100.0, "2026-11-16": 21700.0, "2026-11-17": 21600.0, "2026-11-18": 21000.0, "2026-11-19": 20900.0, "2026-11-20": 20500.0, "2026-11-23": 20450.0, "2026-11-25": 20250.0, "2026-11-26": 19700.0, "2026-11-27": 20050.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 20000.0, "price_fmt": "20.000", "change_pct": -0.24937655860348684, "change_label": "hôm nay", "rsi14": 30.669518309671318, "atr_pct": 3.0763109901753602, "foreign_bn": -0.56, "bias": "sideways", "confidence": "low", "supports_fmt": ["19.950", "19.600"], "resistances_fmt": ["20.300", "20.400"], "support": 19950.0, "resistance": 20300.0, "support_dist_pct": -0.25, "resistance_dist_pct": 1.5, "bull_vi": "Nếu vượt 20.300, VPB có thể hướng tới 20.400.", "bear_vi": "Nếu thủng 19.950, giá có thể về 19.600.", "watch_vi": "Nhận định thuần kỹ thuật. VPB yếu hơn VN30 trong 5 phiên gần đây, cần theo dõi 19.950.", "catalysts": []}, {"symbol": "VPL", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 94000.0, "2026-11-16": 94000.0, "2026-11-17": 94500.0, "2026-11-18": 94500.0, "2026-11-19": 94500.0, "2026-11-20": 96000.0, "2026-11-23": 96000.0, "2026-11-25": 97000.0, "2026-11-26": 93600.0, "2026-11-27": 94500.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 94000.0, "price_fmt": "94.000", "change_pct": -0.5291005291005346, "change_label": "hôm nay", "rsi14": 63.740591912050874, "atr_pct": 2.6343071542911893, "foreign_bn": -15.78, "bias": "sideways", "confidence": "low", "supports_fmt": ["93.500", "92.500"], "resistances_fmt": ["95.500", "96.000"], "support": 93455.0, "resistance": 95500.0, "support_dist_pct": -0.58, "resistance_dist_pct": 1.6, "bull_vi": "Nếu vượt 95.500, VPL có thể hướng tới 96.000.", "bear_vi": "Nếu thủng 93.500, giá có thể về 92.500.", "watch_vi": "Nhận định thuần kỹ thuật. VPL vẫn mạnh hơn VN30, cần xem 93.500 có giữ được không.", "catalysts": []}, {"symbol": "HPG", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 21050.0, "2026-11-16": 21050.0, "2026-11-17": 21000.0, "2026-11-18": 20450.0, "2026-11-19": 20450.0, "2026-11-20": 20450.0, "2026-11-23": 20400.0, "2026-11-25": 20050.0, "2026-11-26": 19600.0, "2026-11-27": 19900.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 19950.0, "price_fmt": "19.950", "change_pct": 0.2512562814070307, "change_label": "hôm nay", "rsi14": 37.58829573633796, "atr_pct": 2.2146320055429136, "foreign_bn": -0.24, "bias": "sideways", "confidence": "low", "supports_fmt": ["19.850", "19.750"], "resistances_fmt": ["20.000", "20.050"], "support": 19866.666666666668, "resistance": 20000.0, "support_dist_pct": -0.42, "resistance_dist_pct": 0.25, "bull_vi": "Nếu vượt 20.050, HPG có thể hướng tới 20.150.", "bear_vi": "Nếu thủng 19.850, giá có thể về 19.750.", "watch_vi": "Nhận định thuần kỹ thuật, bám theo VN30. Theo dõi 20.000.", "catalysts": []}, {"symbol": "MCH", "kind": "vn_stock", "as_of": "2026-11-30T00:00:00+00:00", "in_session": true, "closes": {"2026-11-13": 123500.0, "2026-11-16": 130000.0, "2026-11-17": 131800.0, "2026-11-18": 132200.0, "2026-11-19": 132300.0, "2026-11-20": 132000.0, "2026-11-23": 132800.0, "2026-11-25": 130000.0, "2026-11-26": 132000.0, "2026-11-27": 132000.0}, "forecast_at": "2026-11-30T06:41:44.303636+00:00", "price": 129500.0, "price_fmt": "129.500", "change_pct": -1.8939393939393923, "change_label": "hôm nay", "rsi14": 47.82587112751099, "atr_pct": 2.73424358661079, "foreign_bn": -7.23, "bias": "sideways", "confidence": "low", "supports_fmt": ["129.000", "127.700"], "resistances_fmt": ["129.800", "130.500"], "support": 129000.0, "resistance": 129833.33333333331, "support_dist_pct": -0.39, "resistance_dist_pct": 0.26, "bull_vi": "Nếu lấy lại 129.800, MCH có thể hồi lên 130.500.", "bear_vi": "Nếu thủng 129.000, giá có thể về 127.700.", "watch_vi": "Nhận định thuần kỹ thuật. Theo dõi phản ứng tại 129.000 sau phiên giảm.", "catalysts": []}]}, "review": []}], "accuracy": {}};
+</script>
+<script>
+/* Trader dashboard: renders window.DASH (built by src/reporting/dashboard.py). All text goes
+   through textContent, never innerHTML, because headlines and summaries come from the web. */
+(function () {
+  "use strict";
+  const DASH = window.DASH || { days: [], accuracy: {} };
+  const days = DASH.days || [];
+  const state = { day: null, market: "all", sort: null, asc: false, open: new Set() };
+  const nf2 = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf1 = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const BIAS = { up: "Tăng", down: "Giảm", sideways: "Đi ngang" };
+  const BIAS_ICON = { up: "▲", down: "▼", sideways: "◆" };
+  const CONF = { low: 1, medium: 2, high: 3 };
+  const CONF_VI = { low: "Thấp", medium: "Trung bình", high: "Cao" };
+  const SENT = { bullish: ["up", "Tích cực"], bearish: ["down", "Tiêu cực"],
+                 neutral: ["neutral", "Trung lập"], mixed: ["mixed", "Trái chiều"] };
+  const MARKET = { Equities: "Chứng khoán", Crypto: "Crypto", Both: "Cả hai" };
+  const KIND = { crypto: "Crypto", vn_index: "Chỉ số", vn_stock: "Cổ phiếu" };
+
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+  const $ = (id) => document.getElementById(id);
+  const signed = (v, fmt = nf2) => (v === null || v === undefined ? "—" : (v > 0 ? "+" : "") + fmt.format(v) + "%");
+  const signCls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+  const fmtTime = (iso) => { try { return new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }); } catch { return "—"; } };
+  const fmtDate = (iso) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } } };
+
+  function currentDay() { return days.find((d) => d.date === state.day) || days[days.length - 1]; }
+  function reviewFor(day, symbol) { return (day.review || []).find((r) => r.symbol === symbol); }
+
+  function renderStats(day) {
+    const fc = day.forecast;
+    const assets = fc ? fc.assets : [];
+    const count = (b) => assets.filter((a) => a.bias === b).length;
+    const acc = DASH.accuracy["*"];
+    const todayReview = day.review || [];
+    const hits = todayReview.filter((r) => r.hit).length;
+    const box = $("stats");
+    box.replaceChildren(
+      h("div", { class: "stat" }, h("span", { class: "label" }, "Xu hướng dự báo"),
+        h("div", { class: "split" }, h("span", { class: "pos" }, `▲ ${count("up")}`),
+          h("span", { class: "neg" }, `▼ ${count("down")}`), h("span", { style: "color:var(--flat)" }, `◆ ${count("sideways")}`)),
+        h("span", { class: "muted small" }, `${assets.length} mã được dự báo`)),
+      h("div", { class: "stat" }, h("span", { class: "label" }, "Đúng hướng (lần trước)"),
+        h("span", { class: "value" }, todayReview.length ? `${hits}/${todayReview.length}` : "—"),
+        h("span", { class: "muted small" }, todayReview.length ? "so với giá ở lần cập nhật này" : "chưa có dữ liệu để đối chiếu")),
+      h("div", { class: "stat" }, h("span", { class: "label" }, "Tỷ lệ đúng tích luỹ"),
+        h("span", { class: "value" }, acc && acc.total ? `${Math.round((100 * acc.hits) / acc.total)}%` : "—"),
+        h("span", { class: "muted small" }, acc && acc.total ? `${acc.hits}/${acc.total} lần, ${days.length} ngày dữ liệu` : "cần ít nhất 2 ngày dữ liệu")),
+      h("div", { class: "stat" }, h("span", { class: "label" }, "Tin được chọn"),
+        h("span", { class: "value" }, String(day.news.items.length)),
+        h("span", { class: "muted small" }, "đã qua kiểm duyệt")),
+    );
+  }
+
+  function rangeBar(a) {
+    if (a.support === null || a.resistance === null || a.resistance <= a.support) return h("span", { class: "muted" }, "—");
+    const pos = Math.min(100, Math.max(0, ((a.price - a.support) / (a.resistance - a.support)) * 100));
+    return h("div", { class: "range", title: `Giá nằm ở ${Math.round(pos)}% khoảng hỗ trợ → kháng cự` },
+      h("div", { class: "range-track" }, h("span", { class: "range-dot", style: `left:${pos}%` })));
+  }
+
+  function levelCell(fmtList, dist) {
+    if (!fmtList || !fmtList.length) return h("td", {}, "—");
+    return h("td", {}, fmtList[0], h("span", { class: `sub ${signCls(dist)}` }, signed(dist)));
+  }
+
+  function reviewCell(day, a) {
+    const r = reviewFor(day, a.symbol);
+    if (!r) return h("td", { class: "left muted" }, "—");
+    return h("td", { class: "left" },
+      h("span", { class: `pill ${r.bias}` }, `${BIAS_ICON[r.bias]} ${BIAS[r.bias]}`), " ",
+      h("span", { class: signCls(r.move_pct) }, signed(r.move_pct)), " ",
+      h("span", { class: r.hit ? "pos" : "neg", title: r.hit ? "Đúng hướng" : "Sai hướng" }, r.hit ? "✓" : "✗"));
+  }
+
+  function detailRow(a) {
+    const cats = a.catalysts.length
+      ? h("ul", {}, a.catalysts.map((c) => h("li", {}, h("a", { href: c.url, target: "_blank", rel: "noopener" }, c.title), h("span", { class: "muted" }, ` · ${c.source}`))))
+      : h("p", { class: "muted" }, "Không có tin riêng, nhận định thuần kỹ thuật.");
+    return h("tr", { class: "detail" }, h("td", { colspan: "11" },
+      h("div", { class: "detail-grid" },
+        h("div", {}, h("h3", { class: "pos" }, "Kịch bản tăng"), h("p", {}, a.bull_vi)),
+        h("div", {}, h("h3", { class: "neg" }, "Kịch bản giảm"), h("p", {}, a.bear_vi)),
+        h("div", {}, h("h3", {}, "Theo dõi"), h("p", {}, a.watch_vi),
+          h("p", { class: "muted small" }, `Hỗ trợ: ${a.supports_fmt.join(" · ") || "—"} · Kháng cự: ${a.resistances_fmt.join(" · ") || "—"}`)),
+        h("div", {}, h("h3", {}, "Tin liên quan"), cats))));
+  }
+
+  function renderForecast(day) {
+    const fc = day.forecast;
+    const tbody = $("forecast-table").querySelector("tbody");
+    const views = $("views");
+    const note = $("vn-note");
+    const showNote = fc && fc.vn_market_note && state.market !== "crypto";
+    note.hidden = !showNote;
+    if (showNote) note.replaceChildren(h("strong", {}, "Chứng khoán VN: "), fc.vn_market_note);
+    if (!fc) {
+      views.replaceChildren(h("div", { class: "empty" }, "Ngày này chưa có dự báo."));
+      tbody.replaceChildren();
+      $("horizon-line").textContent = ""; $("missing-line").textContent = "";
+      return;
+    }
+    $("horizon-line").textContent = `Crypto: 24 giờ tới · Chứng khoán VN: ${fc.horizon_vn || "phiên kế tiếp"} · Giá lúc ${fc.prices_at ? fmtTime(fc.prices_at) : "—"}`;
+    views.replaceChildren(
+      fc.crypto_view_vi ? h("div", { class: "view" }, h("span", { class: "label" }, "Crypto"), fc.crypto_view_vi) : null,
+      fc.vn_view_vi ? h("div", { class: "view" }, h("span", { class: "label" }, "Chứng khoán VN"), fc.vn_view_vi) : null);
+    let rows = fc.assets.filter((a) => state.market === "all" || (state.market === "crypto" ? a.kind === "crypto" : a.kind !== "crypto"));
+    if (state.sort) {
+      const k = state.sort;
+      rows = [...rows].sort((x, y) => {
+        const vx = x[k], vy = y[k];
+        if (vx === null || vx === undefined) return 1;
+        if (vy === null || vy === undefined) return -1;
+        const c = typeof vx === "string" ? vx.localeCompare(vy) : vx - vy;
+        return state.asc ? c : -c;
+      });
+    }
+    const out = [];
+    for (const a of rows) {
+      const toggle = () => { state.open.has(a.symbol) ? state.open.delete(a.symbol) : state.open.add(a.symbol); renderForecast(day); };
+      out.push(h("tr", { class: "row", tabindex: "0", "aria-expanded": String(state.open.has(a.symbol)), onclick: toggle,
+                         onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } },
+        h("td", { class: "sym left" }, a.symbol, h("span", { class: "kind" }, KIND[a.kind] || a.kind)),
+        h("td", {}, a.price_fmt, h("span", { class: "sub" }, a.kind === "crypto" ? "USDT" : a.kind === "vn_index" ? "điểm" : "VND")),
+        h("td", { class: signCls(a.change_pct) }, signed(a.change_pct), h("span", { class: "sub" }, a.change_label)),
+        h("td", { class: "left" }, h("span", { class: `pill ${a.bias}` }, `${BIAS_ICON[a.bias]} ${BIAS[a.bias]}`),
+          h("span", { class: "conf", title: `Độ tin cậy: ${CONF_VI[a.confidence]}` }, [1, 2, 3].map((i) => h("i", { class: i <= CONF[a.confidence] ? "on" : "" })))),
+        levelCell(a.supports_fmt, a.support_dist_pct),
+        h("td", { class: "range-col" }, rangeBar(a)),
+        levelCell(a.resistances_fmt, a.resistance_dist_pct),
+        h("td", {}, a.atr_pct === null ? "—" : `±${nf1.format(a.atr_pct)}%`),
+        h("td", { class: a.rsi14 >= 70 ? "neg" : a.rsi14 <= 30 ? "pos" : "" }, a.rsi14 === null ? "—" : nf1.format(a.rsi14)),
+        h("td", { class: signCls(a.foreign_bn) }, a.foreign_bn === null ? "—" : `${a.foreign_bn > 0 ? "+" : ""}${nf1.format(a.foreign_bn)} tỷ`),
+        reviewCell(day, a)));
+      if (state.open.has(a.symbol)) out.push(detailRow(a));
+    }
+    tbody.replaceChildren(...out);
+    const missing = [];
+    if (fc.unavailable && fc.unavailable.length) missing.push(`Không lấy được dữ liệu giá: ${fc.unavailable.join(", ")}`);
+    if (fc.dropped && fc.dropped.length) missing.push(`Chưa đủ cơ sở để dự báo: ${fc.dropped.join(", ")}`);
+    $("missing-line").textContent = missing.join(" · ");
+  }
+
+  function renderNews(day) {
+    const n = day.news;
+    $("outlook").replaceChildren(
+      h("p", {}, h("strong", {}, "Tổng quan: "), n.overview_vi),
+      h("p", {}, h("strong", {}, "Chứng khoán: "), n.equities_vi),
+      h("p", {}, h("strong", {}, "Crypto: "), n.crypto_vi));
+    const items = [...n.items].sort((a, b) => b.impact - a.impact);
+    $("news").replaceChildren(...items.map((it) => {
+      const [cls, label] = SENT[it.sentiment] || ["neutral", it.sentiment];
+      return h("li", {},
+        h("div", { class: "impact", title: "Mức tác động (1–10)" }, h("span", { class: "num" }, String(it.impact)),
+          h("div", { class: "impact-bar" }, h("span", { style: `width:${it.impact * 10}%` }))),
+        h("div", {},
+          h("div", { class: "tags" }, h("span", { class: `pill ${cls}` }, label), h("span", { class: "tag" }, MARKET[it.market] || it.market),
+            it.tickers.slice(0, 5).map((t) => h("span", { class: "tag num" }, t))),
+          h("h3", {}, it.headline_vi), h("p", {}, it.summary_vi),
+          h("p", { class: "muted" }, "Tác động: ", it.why_vi, " · ", h("a", { href: it.url, target: "_blank", rel: "noopener" }, it.source))));
+    }));
+  }
+
+  function renderAccuracy() {
+    const entries = Object.entries(DASH.accuracy || {}).filter(([k]) => k !== "*").sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+    if (!entries.length) {
+      $("accuracy").replaceChildren(h("div", { class: "empty" }, "Cần ít nhất 2 ngày dữ liệu để chấm điểm dự báo. Bảng sẽ tự cập nhật sau lần chạy kế tiếp."));
+      return;
+    }
+    $("accuracy").replaceChildren(...entries.map(([sym, s]) => {
+      const pct = Math.round((100 * s.hits) / s.total);
+      return h("div", { class: "acc-row" }, h("strong", {}, sym),
+        h("div", { class: "acc-bar", title: `${pct}%` }, h("span", { style: `width:${pct}%` })),
+        h("span", { class: "num" }, `${pct}% · ${s.hits}/${s.total}`));
+    }));
+  }
+
+  function render() {
+    const day = currentDay();
+    if (!day) { $("meta-line").textContent = "Chưa có dữ liệu. Trang sẽ có nội dung sau lần chạy bản tin đầu tiên."; return; }
+    $("meta-line").textContent = `Bản tin ${fmtDate(day.date)} · cập nhật ${fmtTime(day.generated_at)}${day.forecast && day.forecast.model ? " · " + day.forecast.model : ""}`;
+    renderStats(day); renderForecast(day); renderNews(day); renderAccuracy();
+  }
+
+  const select = $("day-select");
+  [...days].reverse().forEach((d) => select.append(h("option", { value: d.date }, fmtDate(d.date))));
+  const remembered = store.get("trader.day");
+  state.day = days.some((d) => d.date === remembered) ? remembered : (days.length ? days[days.length - 1].date : null);
+  if (state.day) select.value = state.day;
+  select.addEventListener("change", () => { state.day = select.value; store.set("trader.day", state.day); state.open.clear(); render(); });
+  $("market-filter").addEventListener("click", (e) => {
+    const btn = e.target.closest("button"); if (!btn) return;
+    state.market = btn.dataset.market;
+    for (const b of $("market-filter").querySelectorAll("button")) b.classList.toggle("active", b === btn);
+    render();
+  });
+  for (const th of document.querySelectorAll("th[data-sort]")) {
+    th.tabIndex = 0;
+    const sort = () => {
+      state.asc = state.sort === th.dataset.sort ? !state.asc : th.dataset.sort === "symbol";
+      state.sort = th.dataset.sort;
+      for (const o of document.querySelectorAll("th[data-sort]")) o.classList.toggle("sorted", o === th);
+      th.classList.toggle("asc", state.asc); render();
+    };
+    th.addEventListener("click", sort);
+    th.addEventListener("keydown", (e) => { if (e.key === "Enter") sort(); });
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>
